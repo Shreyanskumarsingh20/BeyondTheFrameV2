@@ -1,44 +1,14 @@
 'use client'
 import { useState, type FormEvent } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { type Catalog, demo, subjects } from '@/lib/catalog'
+import { type Catalog, type Print, demo, subjects } from '@/lib/catalog'
 import { Picture, Tile, type Open } from './prints'
 
 type Section = { data: Catalog; open: Open }
 type Navigate = { go: (route: string) => void }
-export function Archive({
-  data,
-  open,
-  filter,
-  setFilter,
-}: Section & { filter: string; setFilter: (id: string) => void }) {
-  const photos = filter === 'all' ? data.photos : data.photos.filter((p) => p.collection === filter)
-  return (
-    <section className="inner archive">
-      <p className="eyebrow">Photographs</p>
-      <h1>
-        Archive <sup>{photos.length}</sup>
-      </h1>
-      <div className="categories">
-        <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
-          All work
-        </button>
-        {data.collections.map((c) => (
-          <button key={c.id} aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>
-            {c.name}
-          </button>
-        ))}
-      </div>
-      <div className="contact-sheet" key={filter}>
-        {photos.map((p) => (
-          <Tile key={p.id} photo={p} open={open} group={photos} sizes="(max-width:700px) 48vw, 33vw" />
-        ))}
-      </div>
-    </section>
-  )
-}
 export function Journal({ data, entry, open, go }: Section & Navigate & { entry: string }) {
-  const essay = data.journal.find((e) => e.id === entry)
+  const stories = data.journal.filter((e) => e.kind.trim().toLowerCase() !== 'diptych')
+  const essay = stories.find((e) => e.id === entry)
   if (!essay)
     return (
       <section className="inner journal">
@@ -47,7 +17,7 @@ export function Journal({ data, entry, open, go }: Section & Navigate & { entry:
           Visual <em>Journal</em>
         </h1>
         {data.journal.length === 0 && <p>There are no published entries yet.</p>}
-        {data.journal.map((e) => {
+        {stories.map((e) => {
           const cover = data.photos.find((p) => p.id === e.prints[0])!
           return (
             <button className="feature" key={e.id} onClick={() => go('journal/' + e.id)}>
@@ -112,7 +82,8 @@ export function About({ data, go, open }: Section & Navigate) {
     </section>
   )
 }
-export function Contact({ data }: { data: Catalog }) {
+export function Contact({ data, print }: { data: Catalog; print?: Print }) {
+  const selection = print && !demo(print) ? print : null
   const { contact } = data
   const [state, setState] = useState('idle')
   const [error, setError] = useState('')
@@ -184,7 +155,7 @@ export function Contact({ data }: { data: Catalog }) {
           <label>
             What do you have in mind?
             <span className="select">
-              <select required name="subject" defaultValue="">
+              <select required name="subject" defaultValue={selection ? 'Print inquiry' : ''}>
                 <option value="" disabled>
                   Choose an inquiry type
                 </option>
@@ -198,7 +169,20 @@ export function Contact({ data }: { data: Catalog }) {
           <input name="company_url" tabIndex={-1} autoComplete="off" hidden />
           <label>
             Message
-            <textarea required minLength={5} maxLength={4000} name="message" rows={4} />
+            <textarea
+              required
+              minLength={5}
+              maxLength={4000}
+              name="message"
+              rows={4}
+              defaultValue={
+                selection
+                  ? 'I’m interested in a print of “' +
+                    selection.title +
+                    '”. Could you share available sizes and pricing?'
+                  : ''
+              }
+            />
           </label>
           {error && <p role="alert">{error}</p>}
           <button className="send" disabled={state === 'sending'}>

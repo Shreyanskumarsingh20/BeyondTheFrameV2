@@ -1,5 +1,9 @@
 @import './pages.css';
 @import './viewer.css';
+@import './archive.css';
+@import './header.css';
+@import './pairings.css';
+@import './screening.css';
 
 :root {
   color-scheme: dark;

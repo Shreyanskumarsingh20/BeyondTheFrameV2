@@ -1,0 +1,40 @@
+.masthead .saved-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 44px;
+  min-height: 44px;
+}
+.masthead .saved-link:hover svg,
+.masthead .saved-link:focus-visible svg {
+  fill: currentColor;
+}
+.masthead .audio-message {
+  font-size: 0.8125rem;
+  max-width: 8ch;
+}
+.masthead .nav-backdrop {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 100dvh;
+  touch-action: none;
+}
+@media (max-width: 860px) {
+  .masthead.nav-open #main-navigation {
+    overscroll-behavior: contain;
+  }
+  .masthead.nav-open #main-navigation a {
+    flex: none;
+  }
+}
+@media (max-width: 355px), (min-width: 861px) and (max-width: 930px) {
+  .masthead .saved-link + .sound {
+    width: 44px;
+  }
+  .masthead .saved-link + .sound span:last-child {
+    display: none;
+  }
+}

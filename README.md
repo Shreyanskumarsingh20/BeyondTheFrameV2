@@ -12,6 +12,16 @@ A photography exhibition for Shreyansh Kumar Singh. The public exhibition lives 
 
 The site starts owner-private. Publishing a collection in the editor does not change who can reach the site. Use the hosting access settings separately when ready to invite visitors.
 
+## Curating the experience
+
+**Play exhibition** starts with the current cover. The screening moves through the published collections in studio order. Each frame stays up for about seven seconds. Switching tabs pauses playback. The archive can also play a search result, one collection, or a personal selection.
+
+**In conversation** displays pairs of photographs in the exhibition and journal. In the studio, create a journal entry, enter `Diptych` as its type, select two photographs in viewing order, and write a short note. Publish both images and the entry. The five sample spreads disappear automatically when either of their demo images is hidden or replaced. The monochrome preview is temporary and leaves the files untouched.
+
+**Saved** keeps an ordered list of photo IDs in the visitor’s browser. It stays on that device. **Copy photograph link** links to the individual photograph and does not grant access or include anyone’s bookmarks. Replacing an image gives it a new ID. For uploaded photographs, **Details** opens the print inquiry form with a draft message that visitors can edit. Demo images cannot be ordered.
+
+Use the left and right keys to change frames. In the viewer, press **P** for playback, **S** to save, **H** to hide or show the controls, and **I** for details. **Escape** dismisses the current layer. Open a photo at a specific point to zoom in, then drag to pan.
+
 ## Images
 
 Demo photographs are AI-generated. The [prompt record](docs/demo-prompts.md) and [design studies](docs/art-direction.md) are included. Demo assets are served locally in AVIF and WebP with small WebP previews.

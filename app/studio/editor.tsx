@@ -464,6 +464,10 @@ export default function Editor({
                 Separate paragraphs with a blank line. Photographs appear between them in selection
                 order.
               </p>
+              <p>
+                For an “In conversation” spread, set the entry type to Diptych, select two photographs
+                in order and write a short note about what connects them.
+              </p>
             </div>
             {e && (
               <div>
@@ -474,6 +478,11 @@ export default function Editor({
                 />
                 <Field label="Title" value={e.title} update={(title) => entry({ title })} />
                 <Field label="Type of entry" value={e.kind} update={(kind) => entry({ kind })} />
+                {e.kind.trim().toLowerCase() === 'diptych' && e.prints.length !== 2 && (
+                  <p role="status">
+                    Choose exactly two published photographs for this spread to appear.
+                  </p>
+                )}
                 <Field label="Text" area value={e.body} update={(body) => entry({ body })} />
                 <h2>Include photographs</h2>
                 {photos.map((a) => (

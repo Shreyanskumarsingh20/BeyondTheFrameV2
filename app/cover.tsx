@@ -1,8 +1,8 @@
 'use client'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { CirclePlus } from 'lucide-react'
+import { CirclePlus, Play } from 'lucide-react'
 import { type Print, type Catalog, demo } from '@/lib/catalog'
-import { type Open, Picture, FrameControls, swipe } from './prints'
+import { type Open, Picture, FrameControls, useSwipe } from './prints'
 
 export function Cover({
   photos,
@@ -29,6 +29,7 @@ export function Cover({
   function step(n: number) {
     select(photos[(at + n + photos.length) % photos.length])
   }
+  const gesture = useSwipe(step)
   useEffect(() => {
     const check = (e: KeyboardEvent) => {
       if (
@@ -99,7 +100,7 @@ export function Cover({
       className={'cover ' + category.style}
       aria-label="Featured photographs"
       style={{ '--accent': current.accent } as CSSProperties}
-      {...swipe(step)}
+      {...gesture}
     >
       <button
         className="scene"
@@ -130,6 +131,23 @@ export function Cover({
           <em>the</em> Frame
         </h1>
         <p>Some moments are seen. Others are felt.</p>
+        {data.photos.length > 1 && (
+          <button
+            className="play-cover"
+            onClick={(e) => {
+              const order = data.collections.flatMap((g) =>
+                data.photos.filter((p) => p.collection === g.id),
+              )
+              const index = order.indexOf(current)
+              open(current, e.currentTarget, [...order.slice(index), ...order.slice(0, index)], true)
+            }}
+          >
+            <span>
+              <Play aria-hidden="true" size={14} fill="currentColor" />
+            </span>{' '}
+            Play exhibition
+          </button>
+        )}
       </div>
       <button
         className="photo-credit"

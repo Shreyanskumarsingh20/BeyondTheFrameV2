@@ -1,156 +1,19 @@
 'use client'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Maximize, Minimize, Menu, X } from 'lucide-react'
 import { demo, type Catalog, type Print } from '@/lib/catalog'
 import { Cover } from './cover'
-import { type Open, Tile, Viewer, change } from './prints'
-import { Archive, Journal, About, Contact } from './sections'
+import { type Open, Tile, change } from './prints'
+import { Viewer } from './viewer'
+import { Header, pages } from './header'
+import { Pairings } from './pairings'
+import { Archive } from './archive'
+import { Journal, About, Contact } from './sections'
+import { useLightbox } from './lightbox'
 
-function Sound() {
-  const [playing, set] = useState(false)
-  const sound = useRef<AudioContext | null>(null)
-  useEffect(
-    () => () => {
-      void sound.current?.close()
-    },
-    [],
-  )
-  async function toggle() {
-    if (sound.current) {
-      const ctx = sound.current
-      if (playing) await ctx.suspend()
-      else await ctx.resume()
-      set(ctx.state === 'running')
-      return
-    }
-    const ctx = new AudioContext()
-    sound.current = ctx
-    const out = ctx.createGain()
-    out.gain.value = 0
-    out.gain.linearRampToValueAtTime(0.022, ctx.currentTime + 2)
-    out.connect(ctx.destination)
-    ;[110, 164.81, 220.18, 277.18, 329.62].forEach((f, i) => {
-      const tone = ctx.createOscillator()
-      const gain = ctx.createGain()
-      const lfo = ctx.createOscillator()
-      const depth = ctx.createGain()
-      tone.frequency.value = f
-      lfo.frequency.value = 0.035 + i * 0.014
-      depth.gain.value = 0.27
-      gain.gain.value = 0.34
-      lfo.connect(depth).connect(gain.gain)
-      tone.connect(gain).connect(out)
-      tone.start()
-      lfo.start()
-    })
-    await ctx.resume()
-    set(true)
-  }
-  return (
-    <button
-      className="sound"
-      onClick={toggle}
-      aria-pressed={playing}
-      aria-label={'Ambient sound ' + (playing ? 'on' : 'off')}
-    >
-      <span className="wave">
-        {[5, 11, 18, 9, 15, 7, 4].map((h, i) => (
-          <i key={i} style={{ height: h, animationDelay: i * -0.22 + 's' }} />
-        ))}
-      </span>
-      <span>Sound {playing ? 'on' : 'off'}</span>
-    </button>
-  )
+type Visit = { photo: Print; group: Print[]; autoplay: boolean }
+function validRoute(value: string) {
+  return pages.some((p) => p.toLowerCase() === value.split('/')[0]) ? value : 'exhibition'
 }
-const pages = ['Exhibition', 'Archive', 'Journal', 'About', 'Contact']
-function Header({ page, go }: { page: string; go: (page: string) => void }) {
-  const [open, setOpen] = useState(false)
-  const [screen, setScreen] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
-  const [supported, setSupported] = useState(false)
-  useEffect(() => {
-    const scroll = () => setScrolled(scrollY > 40)
-    const full = () => setScreen(!!document.fullscreenElement)
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    const initial = requestAnimationFrame(() => {
-      setSupported(document.fullscreenEnabled)
-      scroll()
-    })
-    document.addEventListener('fullscreenchange', full)
-    window.addEventListener('scroll', scroll, { passive: true })
-    window.addEventListener('keydown', key)
-    return () => {
-      cancelAnimationFrame(initial)
-      document.removeEventListener('fullscreenchange', full)
-      window.removeEventListener('scroll', scroll)
-      window.removeEventListener('keydown', key)
-    }
-  }, [])
-  function jump(name: string) {
-    setOpen(false)
-    go(name)
-  }
-  return (
-    <header
-      className={
-        'masthead' + (open ? ' nav-open' : '') + (scrolled || page !== 'exhibition' ? ' compact' : '')
-      }
-    >
-      <a
-        className="signature"
-        href="#exhibition"
-        aria-label="Shreyansh Kumar Singh — Exhibition"
-        onClick={(e) => {
-          e.preventDefault()
-          jump('exhibition')
-        }}
-      >
-        SKS<span>.</span>
-      </a>
-      <nav aria-label="Main">
-        {pages.map((label) => (
-          <a
-            key={label}
-            href={'#' + label.toLowerCase()}
-            aria-current={page === label.toLowerCase() ? 'page' : undefined}
-            onClick={(e) => {
-              e.preventDefault()
-              jump(label.toLowerCase())
-            }}
-          >
-            {label}
-          </a>
-        ))}
-      </nav>
-      <div className="utilities">
-        <Sound />
-        {supported && (
-          <button
-            className="fullscreen icon"
-            aria-label={screen ? 'Exit full screen' : 'Full screen'}
-            onClick={() => {
-              if (screen) void document.exitFullscreen()
-              else void document.documentElement.requestFullscreen()
-            }}
-          >
-            {screen ? <Minimize /> : <Maximize />}
-          </button>
-        )}
-        <button
-          className="nav-toggle icon"
-          aria-label={open ? 'Close menu' : 'Open menu'}
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? <X /> : <Menu />}
-        </button>
-      </div>
-    </header>
-  )
-}
-
 export default function Exhibition({ data }: { data: Catalog }) {
   const [route, setRoute] = useState('exhibition')
   const [page, entry] = route.split('/')
@@ -160,73 +23,106 @@ export default function Exhibition({ data }: { data: Catalog }) {
   }, [data])
   const [current, setCurrent] = useState(featured[0])
   const [world, setWorld] = useState(current?.collection)
-  const [filter, setFilter] = useState('all')
-  const [viewer, setViewer] = useState<{ first: Print; group: Print[] } | null>(null)
+  const [query, setQuery] = useState('')
+  const filter = entry === 'saved' || data.collections.some((c) => c.id === entry) ? entry : 'all'
+  const { saved, toggle, volatile } = useLightbox(data.photos)
+  const [viewer, setViewer] = useState<Visit | null>(null)
   const source = useRef<HTMLElement | null>(null)
   const chapter = useRef<HTMLElement>(null)
   const collection = data.collections.find((c) => c.id === world)
   const series = data.photos.filter((p) => p.collection === world)
-  const pathName = () => {
-    const value = location.hash.slice(1)
-    return pages.some((p) => p.toLowerCase() === value.split('/')[0]) ? value : 'exhibition'
-  }
+
+  const byId = useMemo(() => new Map(data.photos.map((p) => [p.id, p])), [data.photos])
   useEffect(() => {
-    const initial = requestAnimationFrame(() => setRoute(pathName()))
-    function back() {
-      setRoute(pathName())
-      if (!history.state?.view) setViewer(null)
+    function restore() {
+      const hash = location.hash.slice(1)
+      const [kind, id] = hash.split('/')
+      const photo = kind === 'photo' ? byId.get(id) : null
+      if (photo) {
+        const state = history.state
+        const list: string[] = Array.isArray(state?.prints) ? state.prints : []
+        const group = list.flatMap((k) => byId.get(k) ?? [])
+        setRoute(validRoute(state?.originPage || 'exhibition'))
+        setViewer({ photo, group: group.includes(photo) ? group : data.photos, autoplay: false })
+      } else {
+        setViewer(null)
+        setRoute(validRoute(hash))
+        const returnY = history.state?.returnY
+        if (typeof returnY === 'number') requestAnimationFrame(() => window.scrollTo(0, returnY))
+      }
     }
-    window.addEventListener('popstate', back)
+    const initial = requestAnimationFrame(restore)
+    window.addEventListener('popstate', restore)
     return () => {
       cancelAnimationFrame(initial)
-      window.removeEventListener('popstate', back)
+      window.removeEventListener('popstate', restore)
     }
-  }, [])
+  }, [byId, data.photos])
   useEffect(() => {
     if (viewer || !source.current) return
-    source.current.focus({ preventScroll: true })
+    if (source.current.isConnected) source.current.focus({ preventScroll: true })
+    else document.getElementById('content')?.focus({ preventScroll: true })
     source.current = null
   }, [viewer])
   function go(name: string) {
-    if (route === name) {
+    if (route === name && !viewer) {
       window.scrollTo({
         top: 0,
         behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth',
       })
       return
     }
-    history.pushState({}, '', '#' + name)
+    const fromViewer = !!viewer
+    if (fromViewer) {
+      source.current = null
+      history.replaceState({}, '', '#' + name)
+    } else history.pushState({}, '', '#' + name)
+    if (name === 'archive' || name === 'archive/saved') setQuery('')
     change(() => {
+      setViewer(null)
       setRoute(name)
       window.scrollTo(0, 0)
-      document.getElementById('content')?.focus({ preventScroll: true })
+      requestAnimationFrame(() => document.getElementById('content')?.focus({ preventScroll: true }))
     })
+  }
+  function filterBy(id: string) {
+    const destination = id === 'all' ? 'archive' : 'archive/' + id
+    history.replaceState({}, '', '#' + destination)
+    setRoute(destination)
   }
   function explore() {
     chapter.current?.scrollIntoView({
       behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth',
     })
   }
-  const show: Open = (first, el, group) => {
+  const show: Open = (photo, el, group = data.photos, autoplay = false) => {
     source.current = el
-    el.style.viewTransitionName = 'selected'
-    history.pushState({ view: true }, '', location.href)
+    if (!autoplay) el.style.viewTransitionName = 'selected'
+    history.replaceState({ ...history.state, returnY: window.scrollY }, '')
+    history.pushState({ originPage: route, prints: group.map((p) => p.id) }, '', '#photo/' + photo.id)
     change(() => {
       el.style.viewTransitionName = ''
-      setViewer({ first, group: group || data.photos })
+      setViewer({ photo, group, autoplay })
     })
   }
+  function visit(photo: Print) {
+    const group = viewer?.group.includes(photo) ? viewer.group : data.photos
+    history.replaceState({ ...history.state, prints: group.map((p) => p.id) }, '', '#photo/' + photo.id)
+    setViewer({ photo, group, autoplay: false })
+  }
   function close() {
+    const returnToParent = history.state?.originPage
     change(() => {
-      setViewer(null)
-      if (source.current) {
+      if (source.current && !viewer?.autoplay) {
         const el = source.current
         el.style.viewTransitionName = 'selected'
         setTimeout(() => {
           el.style.viewTransitionName = ''
-        }, 700)
+        }, 650)
       }
-      if (history.state?.view) history.back()
+      setViewer(null)
+      if (returnToParent) history.back()
+      else history.replaceState({}, '', '#' + route)
     })
   }
   function select(p: Print) {
@@ -245,7 +141,7 @@ export default function Exhibition({ data }: { data: Catalog }) {
       <a className="skip" href="#content">
         Skip navigation
       </a>
-      <Header page={page} go={go} />
+      <Header page={page} go={go} savedCount={saved.length} />
       <main id="content" tabIndex={-1}>
         {page === 'exhibition' &&
           (current && collection ? (
@@ -287,8 +183,8 @@ export default function Exhibition({ data }: { data: Catalog }) {
                   <button
                     className="text-link"
                     onClick={() => {
-                      setFilter(world)
-                      go('archive')
+                      setQuery('')
+                      go('archive/' + world)
                     }}
                   >
                     Open in archive
@@ -309,6 +205,7 @@ export default function Exhibition({ data }: { data: Catalog }) {
                   )}
                 </div>
               </section>
+              <Pairings data={data} open={show} collection={world} />
             </>
           ) : (
             <div className="inner">
@@ -319,20 +216,43 @@ export default function Exhibition({ data }: { data: Catalog }) {
             </div>
           ))}
         {page === 'archive' && (
-          <Archive data={data} filter={filter} setFilter={setFilter} open={show} />
+          <Archive
+            data={data}
+            filter={filter}
+            setFilter={filterBy}
+            open={show}
+            saved={saved}
+            toggle={toggle}
+            query={query}
+            setQuery={setQuery}
+          />
         )}
         {page === 'journal' && <Journal data={data} entry={entry} go={go} open={show} />}
+        {page === 'journal' && !entry && <Pairings data={data} open={show} />}
         {page === 'about' && <About data={data} go={go} open={show} />}
-        {page === 'contact' && <Contact data={data} />}
+        {page === 'contact' && <Contact data={data} print={byId.get(entry)} key={entry} />}
       </main>
       <footer>
-        <span>Shreyansh Kumar Singh</span>
+        <button className="footer-brand" onClick={() => go('exhibition')}>
+          Shreyansh Kumar Singh
+        </button>
         {hasDemo && <small>Images marked “AI demo” are generated placeholders.</small>}
         <button className="text-link" onClick={() => go(page === 'contact' ? 'exhibition' : 'contact')}>
           {page === 'contact' ? 'Return to exhibition' : 'Get in touch'}
         </button>
       </footer>
-      {viewer && <Viewer {...viewer} data={data} close={close} />}
+      {viewer && (
+        <Viewer
+          {...viewer}
+          data={data}
+          close={close}
+          visit={visit}
+          go={go}
+          saved={saved.includes(viewer.photo.id)}
+          toggle={toggle}
+          volatile={volatile}
+        />
+      )}
     </div>
   )
 }
