@@ -1,0 +1,184 @@
+.viewer {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100dvh;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: #090909;
+  color: var(--ivory);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.viewer[open] {
+  display: grid;
+}
+.viewer::backdrop {
+  background: #080808;
+}
+.view-top,
+.view-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 3vw;
+  gap: 15px;
+}
+.view-bottom {
+  padding: 24px 3vw 30px;
+}
+.view-bottom h2 {
+  font-size: clamp(1.8rem, 3vw, 4.5rem);
+  margin-bottom: 8px;
+}
+.view-bottom small {
+  letter-spacing: 0.06em;
+}
+.tools,
+.related {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.info-toggle {
+  gap: 9px;
+  margin-left: 18px;
+  height: 44px;
+}
+.print-stage {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.print-main {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-in;
+  view-transition-name: selected;
+}
+.print-main picture,
+.print-main img {
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+.print-main img {
+  object-position: center !important;
+}
+.print-main:focus-visible {
+  outline-offset: -4px;
+}
+.viewer.zoomed .print-main,
+.viewer.zoomed .print-main picture,
+.viewer.zoomed .print-main img {
+  width: max-content;
+  height: auto;
+  max-width: none;
+  cursor: zoom-out;
+  min-width: 100%;
+}
+.viewer.zoomed .print-main img {
+  width: max(150vw, 100%);
+  min-width: 100vw;
+}
+.viewer.clean {
+  display: block;
+}
+.clean .view-top,
+.clean .view-bottom {
+  display: none;
+}
+.clean .print-stage {
+  height: 100%;
+}
+.clean .print-main {
+  cursor: zoom-out;
+}
+.details {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(90vw, 465px);
+  background: #181817;
+  overflow: auto;
+  padding: 80px 35px 45px;
+  box-shadow: -20px 0 70px #0006;
+  animation: reveal 0.35s var(--ease);
+}
+.details .icon {
+  position: absolute;
+  right: 20px;
+  top: 20px;
+}
+.details h2 {
+  font-size: 3.5rem;
+  margin: 12px 0 25px;
+}
+.details p:not(.eyebrow) {
+  white-space: pre-line;
+  line-height: 1.65;
+}
+.muted {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin-top: 20px;
+}
+.details dl {
+  margin: 28px 0;
+  font-size: 0.92rem;
+}
+.details dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+.details dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.details dt {
+  color: var(--muted);
+}
+.details h3 {
+  font-size: 2rem;
+  margin-top: 25px;
+}
+.related {
+  margin: 20px 0 30px;
+}
+.related button {
+  width: 33.333%;
+}
+.related img {
+  aspect-ratio: 1.25;
+  object-fit: cover;
+}
+@media (max-width: 700px) {
+  .view-bottom {
+    padding: 20px 5vw;
+  }
+  .view-bottom .counter {
+    display: none;
+  }
+  .view-bottom h2 {
+    font-size: 1.6rem;
+  }
+  .view-bottom small {
+    letter-spacing: 0;
+    font-size: 0.75rem;
+  }
+  .view-top {
+    padding: 14px 5vw 14px 3vw;
+  }
+  .details {
+    padding-inline: 24px;
+  }
+}

@@ -1,0 +1,129 @@
+.studio {
+  max-width: 1180px;
+  margin: auto;
+  padding: 6vw 5vw 90px;
+}
+.studio h1 {
+  font-size: clamp(2.7rem, 6vw, 5rem);
+}
+.studio h2 {
+  font-size: 2.3rem;
+  margin-top: 20px;
+}
+.studio .row,
+.studio .save {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.studio .row:first-child,
+.studio .save {
+  justify-content: space-between;
+}
+.studio .save {
+  margin-top: 25px;
+  padding: 16px 0;
+  position: sticky;
+  top: 0;
+  background: var(--ink);
+  z-index: 2;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+.studio .save span {
+  flex: 1;
+}
+.studio fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.studio .categories {
+  margin-bottom: 30px;
+}
+.studio .edit {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7vw;
+  margin-top: 40px;
+}
+.studio .edit > div {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+.studio .preview {
+  height: 300px;
+  object-fit: cover;
+}
+.studio .pick,
+.studio .row button {
+  position: relative;
+  overflow: hidden;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  display: inline-block;
+  cursor: pointer;
+  font-size: 0.95rem;
+  color: var(--ivory);
+}
+.studio .pick:focus-within {
+  outline: 2px solid var(--accent);
+}
+.studio .pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.studio p {
+  white-space: pre-line;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 15px;
+  overflow-wrap: anywhere;
+}
+.studio input[type='color'] {
+  height: 50px;
+  max-width: 92px;
+}
+.studio input,
+.studio textarea,
+.studio select {
+  accent-color: var(--accent);
+  font-size: 1rem;
+  min-width: 0;
+}
+.studio .check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.studio input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.studio textarea {
+  min-height: 12rem;
+  line-height: 1.6;
+}
+.studio .mail article {
+  padding: 25px 0;
+  border-bottom: 1px solid var(--line);
+}
+@media (max-width: 740px) {
+  .studio .edit {
+    grid-template-columns: 1fr;
+    gap: 50px;
+  }
+  .studio .send {
+    padding: 14px;
+  }
+  .studio .categories {
+    gap: 0 15px;
+  }
+}
