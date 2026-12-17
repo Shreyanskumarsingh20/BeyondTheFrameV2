@@ -25,6 +25,7 @@ export function providerError(res:Response) {
   const seconds=retry && !isNaN(+retry) ? +retry : retry ? (Date.parse(retry)-Date.now())/1000 : 0
   const error=status===429?'Gemini quota reached. Check your AI Studio limits and retry later.':
     status===400||status===401||status===403?'Google rejected the key or request. Check key restrictions and model access.':
+    status===503?'Gemini 3.8 Flash is temporarily unavailable. Try again later.':
     status===404?'Gemini 3.8 Flash is unavailable for this project.':'Google could not process this request.'
   return {error,retryAfter:Math.max(0,Math.ceil(seconds||0))}
 }
@@ -61,11 +62,11 @@ export async function generate(key:string,input:{image:string;voice:Voice;target
     'Variation '+variation+'. Consider '+['negative space','a small detail','visual rhythm','the frame edges','contrasts','the viewer’s path'][variation%6]+' if relevant.',
   ].join('\n')
   const response=await requestGoogle(endpoint+':generateContent',{
-    method:'POST',signal:AbortSignal.timeout(60000),
+    method:'POST',signal:AbortSignal.timeout(120000),
     headers:{'Content-Type':'application/json','x-goog-api-key':key},
     body:JSON.stringify({
       contents:[{role:'user',parts:[{inlineData:{mimeType:'image/jpeg',data:input.image}},{text:prompt}]}],
-      generationConfig:{responseMimeType:'application/json',responseSchema:{type:'OBJECT',properties:spec,required:Object.keys(spec)}},
+      generationConfig:{thinkingConfig:{thinkingLevel:'LOW'},responseMimeType:'application/json',responseSchema:{type:'OBJECT',properties:spec,required:Object.keys(spec)}},
     }),
   })
   if(!response.ok){

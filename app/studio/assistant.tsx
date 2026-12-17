@@ -122,6 +122,7 @@ export function useAssistant(photos:Print[],current:Print|undefined,select:(id:s
           let attempts=0, repeats=0
           while(!signal.aborted){
             try{
+              if(attempts||repeats)say(prefix+'Retrying '+photo.title)
               const {draft}=await call({action:'draft',voice,target:requested,image,variation},signal)
               if(!draft)throw Error('Empty draft.')
               const conflict=known.find(a=>a.id!==photo.id &&
@@ -134,7 +135,7 @@ export function useAssistant(photos:Print[],current:Print|undefined,select:(id:s
               break
             }catch(err){
               if(!(err instanceof RequestError)||![429,500,502,503,504].includes(err.status)||attempts>=2||err.retry>90)throw err
-              const seconds=Math.max(err.retry,(err.status===429?12:3)*2**attempts++)
+              const seconds=Math.max(err.retry,(err.status===429?12:8)*2**attempts++)
               say(prefix+'Waiting '+seconds+' seconds to retry…')
               await delay(seconds,signal)
             }

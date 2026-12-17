@@ -70,7 +70,8 @@ export async function POST(req:Request) {
     stage='google'
     const result=await generate(key,input)
     return reply(result.body,result.status)
-  }catch{
+  }catch(e){
+    if(e instanceof Error && e.name==='TimeoutError')return fail('Gemini took too long to respond. Please retry later.',504)
     return fail(stage==='storage' ? 'Studio could not access encrypted key storage.' : 'Studio could not reach Google. Retry in a moment.',503)
   }
 }
