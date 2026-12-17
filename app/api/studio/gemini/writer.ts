@@ -2,6 +2,16 @@ import { z } from 'zod'
 import { anatomy, type Voice, type Target } from '@/lib/gemini'
 
 export const endpoint='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash'
+// Workers at our compatibility date reject redirect: 'error' before sending.
+// Never forward the Gemini key to a redirect destination.
+export async function requestGoogle(url:string,init:RequestInit) {
+  const response=await fetch(url,{...init,redirect:'manual'})
+  if(response.status>=300 && response.status<400){
+    return new Response(null,{status:502})
+  }
+  return response
+}
+
 const voices={
   Cinematic:'Build a visual sequence. Begin on one concrete detail and widen to the scene.',
   Poetic:'Use spare lyrical prose with one unexpected image rooted in the photograph.',
@@ -50,8 +60,8 @@ export async function generate(key:string,input:{image:string;voice:Voice;target
     tags.length?'Anatomy layers in exact order: '+tags.join(', ')+'. Each has a short evocative title, a specific note under 125 characters and integer x,y percentages relative to the full image (left=0, top=0). Mark a different visible detail per layer. Light: illumination. Composition: geometry. Moment: gesture or stillness. Colour: palette or tones. Emotion: a visual cue suggesting a mood.':'',
     'Variation '+variation+'. Consider '+['negative space','a small detail','visual rhythm','the frame edges','contrasts','the viewer’s path'][variation%6]+' if relevant.',
   ].join('\n')
-  const response=await fetch(endpoint+':generateContent',{
-    method:'POST',redirect:'error',signal:AbortSignal.timeout(60000),
+  const response=await requestGoogle(endpoint+':generateContent',{
+    method:'POST',signal:AbortSignal.timeout(60000),
     headers:{'Content-Type':'application/json','x-goog-api-key':key},
     body:JSON.stringify({
       contents:[{role:'user',parts:[{inlineData:{mimeType:'image/jpeg',data:input.image}},{text:prompt}]}],

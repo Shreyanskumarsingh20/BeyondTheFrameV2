@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers'
 import { z } from 'zod'
 import { owner, sameOrigin } from '@/lib/store'
 import { stylesAI, targets } from '@/lib/gemini'
-import { generate, endpoint, providerError } from './writer'
+import { generate, endpoint, providerError, requestGoogle } from './writer'
 
 const storageKey = 'private/studio/gemini.v1'
 const reply = (obj:object,status=200)=>Response.json(obj,{status,headers:{'Cache-Control':'no-store'}})
@@ -51,22 +51,26 @@ export async function POST(req:Request) {
   const parsed=requestSchema.safeParse(await req.json().catch(()=>null))
   if(!parsed.success)return fail('Check the key or image and try again.',400)
   const input=parsed.data
+  let stage='storage'
   try {
     if(input.action==='disconnect'){
       await env.BUCKET!.delete(storageKey)
       return reply({connected:false})
     }
     if(input.action==='connect'){
-      const check=await fetch(endpoint,{headers:{'x-goog-api-key':input.key},redirect:'error',signal:AbortSignal.timeout(15000)})
+      stage='google'
+      const check=await requestGoogle(endpoint,{headers:{'x-goog-api-key':input.key},signal:AbortSignal.timeout(15000)})
       if(!check.ok)return reply(providerError(check),check.status)
+      stage='storage'
       await storeKey(input.key)
       return reply({connected:true})
     }
     const key=await readKey()
     if(!key)return fail('Connect Gemini in Studio first.',409)
+    stage='google'
     const result=await generate(key,input)
     return reply(result.body,result.status)
   }catch{
-    return fail('Connection failed. Check the Studio configuration or try again later.',503)
+    return fail(stage==='storage' ? 'Studio could not access encrypted key storage.' : 'Studio could not reach Google. Retry in a moment.',503)
   }
 }
