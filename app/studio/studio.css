@@ -164,11 +164,3 @@
 .studio .intake .check {margin-top:20px}
 .studio progress {width:100%;accent-color:var(--accent);margin:18px 0}
 .studio .save span {overflow-wrap:anywhere;min-width:145px}
-.author-panel,.ai-proof{border:1px solid #cbb99955;background:linear-gradient(115deg,#25221d,#141310);padding:clamp(20px,3vw,44px);margin-bottom:18px}
-.author-panel{display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.author-panel>div{flex:1 1 380px;max-width:65ch}
-.studio .author-panel h2{margin-top:8px}
-.studio .author-panel p{margin-top:9px;font-size:.94rem}
-.studio .author-panel .check{color:#f3dfbf;font-size:1rem;cursor:pointer}
-.ai-proof .row{margin-top:22px}
-.ai-proof b{color:#dfcba9}
