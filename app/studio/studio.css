@@ -141,3 +141,26 @@
 .proof-strip b{position:absolute;right:0;top:0;background:#ffba73;color:black;width:20px}
 .marker-edit{position:relative;overflow:hidden;cursor:crosshair}
 @media(max-width:700px){.intake{grid-template-columns:100%}}
+.studio .demo-action {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:20px;
+  flex-wrap:wrap;
+  padding:22px 0;
+  border-block:1px solid var(--line);
+  margin:18px 0 28px;
+}
+.demo-action > div {flex:1 1 300px}
+.studio .demo-action p {margin-top:5px;font-size:.9rem}
+.studio .demo-action button, .intake .pick:not(.folder-pick) {
+  border:1px solid #b7a99188;
+  background:transparent;
+  color:var(--ivory);
+  padding:13px 18px;
+}
+.studio .demo-action button:hover, .intake .pick:not(.folder-pick):hover {background:#ffffff10}
+.intake .pick:not(.folder-pick){margin-top:8px}
+.studio .intake .check {margin-top:20px}
+.studio progress {width:100%;accent-color:var(--accent);margin:18px 0}
+.studio .save span {overflow-wrap:anywhere;min-width:145px}

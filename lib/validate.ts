@@ -52,7 +52,7 @@ export const updateSchema = z.object({
             id,
             title: label,
             kind: label,
-            prints: z.array(id).min(1).max(100),
+            prints: z.array(id).max(100),
             body: long.min(1),
             published: z.boolean(),
           }),
@@ -71,7 +71,7 @@ export const updateSchema = z.object({
           (items) => new Set(items.map((i) => i.id)).size === items.length,
         ) &&
         c.photos.every((p) => c.collections.some((g) => g.id === p.collection)) &&
-        c.journal.every((e) => e.prints.every((k) => c.photos.some((p) => p.id === k))),
+        c.journal.every((e) => (!e.published || e.prints.length > 0) && e.prints.every((k) => c.photos.some((p) => p.id === k))),
     ),
 })
 export const inquirySchema = z.object({

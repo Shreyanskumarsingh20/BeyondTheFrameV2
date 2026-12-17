@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, type ChangeEvent } from 'react'
+import { useState, useEffect, useRef, type ChangeEvent } from 'react'
 import { ChevronDown } from 'lucide-react'
 import {
   type Catalog,
@@ -15,6 +15,7 @@ import {
   path,
 } from '@/lib/catalog'
 import { layers, labels } from '@/lib/studies'
+import { destination, finalizeRemoval, restoreDemos, splitDemos, supported, type Removed } from './batch'
 import { upload } from './upload'
 
 const tabs = ['Photographs', 'Collections', 'Journal', 'Profile', 'Inbox'] as const
@@ -113,12 +114,31 @@ export default function Editor({
   const [status, say] = useState('')
   const [errors,report]=useState<string[]>([])
   const [layerIndex,pickLayer]=useState(0)
+  const [removed, remember] = useState<Removed>([])
+  const [matchFolders, match] = useState(false)
+  const [progress, track] = useState<{done:number; total:number} | null>(null)
+  const stop = useRef(false)
   const [busy, lock] = useState(false)
   const [tab, choose] = useState<(typeof tabs)[number]>(tabs[0])
   const [pid, select] = useState(data.photos[0]?.id)
   const [cid, group] = useState(data.collections[0]?.id)
   const [eid, edit] = useState(data.journal[0]?.id)
   const { photos, collections, journal, contact } = data
+  const demoCount = photos.filter(demo).length
+  function clearDemos() {
+    const batch = splitDemos(photos)
+    remember(batch.removed)
+    patch({ photos: batch.kept })
+    if (!batch.kept.some(a => a.id === pid)) select(batch.kept[0]?.id)
+    say('Demo removal pending. Save changes when ready.')
+  }
+  function undoRemoval() {
+    const restored = restoreDemos(photos, removed)
+    patch({ photos: restored })
+    if (!p) select(restored[0]?.id)
+    remember([])
+    say('Demo photographs restored.')
+  }
   const p = photos.find((a) => a.id === pid)
   const notes=labels.map((_,i)=>p && layers(p)[i] || {x:p?.x??50,y:p?.y??50,title:'',note:''})
   const note=notes[layerIndex]
@@ -148,15 +168,19 @@ export default function Editor({
     patch({ journal: journal.map((item) => (item === e ? { ...item, ...obj } : item)) })
   }
   useEffect(() => {
-    if (!dirty) return
+    if (!dirty && !busy) return
     const guard = (event: BeforeUnloadEvent) => {
       event.preventDefault()
       event.returnValue = true
     }
     window.addEventListener('beforeunload', guard)
     return () => window.removeEventListener('beforeunload', guard)
-  }, [dirty])
+  }, [dirty, busy])
   async function save() {
+    if (photos.length > 1000) {
+      say('The portfolio has more than 1,000 photos. Remove the demos again or reduce your selection before saving.')
+      return
+    }
     if(missing.length){
       choose('Photographs')
       select(missing[0].id)
@@ -166,14 +190,24 @@ export default function Editor({
     lock(true)
     say('Saving…')
     try {
+      const next = finalizeRemoval(data, removed)
+      const empty = next.journal.find(j => j.published && !j.prints.length)
+      if (empty) {
+        choose('Journal')
+        edit(empty.id)
+        say('Choose a photo or uncheck Published for this entry.')
+        return
+      }
       const answer = await fetch('/api/studio', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ revision: version, data }),
+        body: JSON.stringify({ revision: version, data: next }),
       })
       const result = (await answer.json()) as { revision: number; error?: string }
       if (!answer.ok || !result.revision) throw Error(result.error || 'Could not save.')
       setVersion(result.revision)
+      set(next)
+      remember([])
       mark(false)
       say('Saved. Refresh the exhibition to see your changes.')
     } catch (error) {
@@ -182,32 +216,54 @@ export default function Editor({
       lock(false)
     }
   }
-  async function add(files:File[], replace=false) {
-    if(!files.length||busy)return
-    if(!replace && photos.length+files.length>1000){ say('This batch exceeds the 1,000 photograph limit.');return }
-    lock(true)
+  async function add(input: File[], replace = false) {
+    if (!input.length || busy) return
+    const files = input.filter(supported)
+    const skipped = input.length - files.length
     report([])
-    const added: Print[]=[]
-    const failed:string[]=[]
-    try{
-      for(const [i,file] of files.entries()){
-        say('Preparing '+(i+1)+' of '+files.length+' · '+file.name)
-        try{
-          if(!/^image\/(jpeg|png|webp|avif)$/.test(file.type))throw Error('Unsupported file type')
-          added.push(await upload(file,replace && p?p.collection:cid))
-        }catch(err){failed.push(file.name+' — '+(err instanceof Error?err.message:'Upload failed'))}
+    if (!files.length) {
+      say('No supported photographs found. Try JPEG, PNG, WebP or AVIF.')
+      return
+    }
+    if (!replace && photos.length + files.length > 1000) {
+      say('This selection has ' + files.length + ' photographs. Space remaining: ' + (1000 - photos.length) + ' of 1,000.')
+      return
+    }
+    stop.current = false
+    lock(true)
+    const added: Print[] = []
+    const failed: string[] = []
+    try {
+      for (const [i, file] of files.entries()) {
+        if (stop.current) break
+        track({ done: i, total: files.length })
+        say('Uploading ' + (i + 1) + ' of ' + files.length + ' · ' + file.name)
+        try {
+          const target = replace && p ? p.collection : matchFolders ? destination(file, collections, cid) : cid
+          added.push(await upload(file, target))
+        } catch (err) {
+          failed.push((file.webkitRelativePath || file.name) + ' — ' + (err instanceof Error ? err.message : 'Upload failed'))
+        }
       }
-      const item=added[0]
-      if(item){
-        if(replace && p){
-          item.featured=p.featured
-          patch({photos:photos.map(a=>a===p?item:a),journal:journal.map(j=>({...j,prints:j.prints.map(k=>k===pid?item.id:k)}))})
-        }else patch({photos:[...photos,...added]})
+      const item = added[0]
+      if (item) {
+        if (replace && p) {
+          item.featured = p.featured
+          patch({ photos: photos.map(a => a === p ? item : a), journal: journal.map(j => ({
+            ...j, prints: j.prints.map(k => k === pid ? item.id : k),
+          })) })
+        } else patch({ photos: [...photos, ...added] })
         select(item.id)
       }
       report(failed)
-      say(added.length+' of '+files.length+' uploaded. '+(item?'Review descriptions before saving.':'Check the files below.'))
-    }finally{lock(false)}
+      const remaining = files.length - added.length - failed.length
+      say(added.length + ' uploaded' + (skipped ? ' · ' + skipped + ' unsupported files skipped' : '') +
+        (failed.length ? ' · ' + failed.length + ' failed' : '') +
+        (remaining ? ' · ' + remaining + ' left' : '') + (item ? '. Review and save changes.' : ''))
+    } finally {
+      track(null)
+      lock(false)
+    }
   }
   function remove() {
     if (
@@ -221,7 +277,7 @@ export default function Editor({
       photos: list,
       journal: journal
         .map((j) => ({ ...j, prints: j.prints.filter((id) => id !== pid) }))
-        .filter((j) => j.prints.length),
+        .filter((j) => j.prints.length || !j.published),
     })
     select(list[0]?.id)
   }
@@ -247,6 +303,7 @@ export default function Editor({
       </div>
       <div className="save">
         <span role="status">{status || (dirty ? 'Unsaved changes' : 'Owner access')}</span>
+        {progress && <button className="text-link" onClick={() => {stop.current = true; say('Finishing current photograph…')}}>Stop after this photo</button>}
         <button className="send" disabled={!dirty || busy} onClick={save}>
           Save changes
         </button>
@@ -262,14 +319,41 @@ export default function Editor({
         </div>
         {tab === 'Photographs' && (
           <>
+            {(demoCount > 0 || removed.length > 0) && (
+              <div className="demo-action">
+                <div>
+                  <small>{removed.length || demoCount} demo photographs{removed.length ? ' marked for removal' : ''} · {photos.length - demoCount} personal</small>
+                  <p>{removed.length ? 'Pending removal. You can upload before saving.' : 'Keep your photographs and collections.'} Journal entries left without photos become drafts.</p>
+                </div>
+                {removed.length ? <button onClick={undoRemoval}>Undo removal</button> :
+                  <button onClick={clearDemos}>Remove all demo images</button>}
+              </div>
+            )}
             <div className="intake" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void add(Array.from(e.dataTransfer.files))}}>
               <div><small>01　 /　 Import</small><h2>Drop photographs here</h2>
-              <p>JPEG, PNG, WebP or AVIF · up to 45 MB each. Full-size WebP copies keep the original dimensions. Available camera settings are imported automatically.</p></div>
+              <p>JPEG, PNG, WebP or AVIF · up to 45 MB each. Full-size WebP copies keep the original dimensions. Available camera settings are imported automatically.</p>
+              <p>Choose a folder to include its subfolders. Up to {Math.max(0, 1000 - photos.length)} more photos fit in this portfolio.</p>
+              <Check label="Match subfolders to collections" value={matchFolders} update={match}/>
+              {matchFolders && <p>First-level folders matching an existing collection name or title go there. Other files go to the selected collection.</p>}
+              </div>
               <div><Select label="Upload to collection" items={collections.map(g=>({id:g.id,title:g.name+(g.published?'':' · Draft')}))} value={cid} update={group}/>
+              <label className="pick folder-pick">
+                Upload folder
+                <input type="file" multiple {...{ webkitdirectory: '' }} onChange={event => {
+                  const files = Array.from(event.target.files || [])
+                  event.target.value = ''
+                  void add(files.sort((a,b) => a.webkitRelativePath.localeCompare(b.webkitRelativePath, undefined, {numeric:true})))
+                }}/>
+              </label>
               {picker(false)}</div>
             </div>
+            {progress && <progress aria-label="Photographs processed" max={progress.total} value={progress.done}/>}
             {errors.map((error,i)=><p role="alert" key={i}>{error}</p>)}
-            {!!missing.length && <p>{missing.length} missing descriptions · Select a marked photograph to review it.</p>}
+            {!!missing.length && <div className="demo-action">
+              <div><small>{missing.length} missing descriptions</small>
+              <p>Write a description for each marked photo. If your titles already describe the images, you can use them for all blank descriptions.</p></div>
+              <button onClick={() => patch({photos: photos.map(a => a.alt.trim() ? a : {...a, alt:a.title.trim()})})}>Use titles for blanks</button>
+            </div>}
             <div className="proof-strip">{photos.map(a=><button key={a.id} aria-label={a.title+(!a.alt.trim()?' needs description':'')} aria-pressed={pid===a.id} onClick={()=>select(a.id)}><img src={path(a,'sm')} loading="lazy" alt=""/>{!a.alt.trim()&&<b>!</b>}</button>)}</div>
             {p && (
               <div className="edit">
@@ -525,6 +609,7 @@ export default function Editor({
                 )}
                 <Field label="Text" area value={e.body} update={(body) => entry({ body })} />
                 <h2>Include photographs</h2>
+                {removed.length > 0 && <p>Demo links will be removed when you save. Select your own photographs to keep this entry published.</p>}
                 {photos.map((a) => (
                   <Check
                     key={a.id}

@@ -1,3 +1,4 @@
+import { titleFromFile } from './batch'
 import type { Print, Metadata } from '@/lib/catalog'
 
 async function metadata(file: File) {
@@ -90,7 +91,7 @@ export async function upload(file: File, collection: string): Promise<Print> {
     width,
     height,
     collection,
-    title: file.name.replace(/\.[^/.]+$/, ''),
+    title: titleFromFile(file),
     alt: '',
     featured: false,
     story: '',
