@@ -108,7 +108,7 @@ export function useAssistant(photos:Print[],current:Print|undefined,select:(id:s
     const left=new Set(list.map(a=>a.id))
     const known=photos.map(a=>({id:a.id,title:drafts[a.id]?.draft.title||a.title,story:drafts[a.id]?.draft.story||a.story}))
     const generated:Record<string,Item>={}
-    let issue=''
+    const issues:string[]=[]
     let done=0
     try{
       for(const photo of list){
@@ -119,10 +119,10 @@ export function useAssistant(photos:Print[],current:Print|undefined,select:(id:s
         try{
           const image=await preview(photo,signal)
           let variation=Math.floor(Math.random()*9900)
-          let attempts=0, repeats=0
+          let quotaRetried=false, repeats=0
           while(!signal.aborted){
             try{
-              if(attempts||repeats)say(prefix+'Retrying '+photo.title)
+              if(quotaRetried||repeats)say(prefix+'Retrying '+photo.title)
               const {draft}=await call({action:'draft',voice,target:requested,image,variation},signal)
               if(!draft)throw Error('Empty draft.')
               const conflict=known.find(a=>a.id!==photo.id &&
@@ -134,16 +134,20 @@ export function useAssistant(photos:Print[],current:Print|undefined,select:(id:s
               left.delete(photo.id)
               break
             }catch(err){
-              if(!(err instanceof RequestError)||![429,500,502,503,504].includes(err.status)||attempts>=2||err.retry>90)throw err
-              const seconds=Math.max(err.retry,(err.status===429?12:8)*2**attempts++)
+              // Yield to the next photo on a transient service failure. A quota
+              // response applies to the project, so give it one bounded wait.
+              if(!(err instanceof RequestError)||err.status!==429||quotaRetried||err.retry>60)throw err
+              quotaRetried=true
+              const seconds=Math.max(err.retry,15)
               say(prefix+'Waiting '+seconds+' seconds to retry…')
               await delay(seconds,signal)
             }
           }
         }catch(err){
           if(signal.aborted)break
-          issue=err instanceof Error?err.message:'Generation failed.'
-          if(!(err instanceof RequestError) || err.status!==422)break
+          const message=err instanceof Error?err.message:'Generation failed.'
+          issues.push(photo.title+' — '+message)
+          if(err instanceof RequestError && [401,403,404,409,429].includes(err.status))break
         }
         done++
       }
@@ -162,8 +166,8 @@ export function useAssistant(photos:Print[],current:Print|undefined,select:(id:s
       retry([...left])
       track(null);lock(false)
       const summary=count+' of '+list.length+' drafts ready.'+(needsReview?' '+needsReview+' similar drafts flagged.':'')+
-        (signal.aborted?' Stopped.':'')+(issue?' '+issue:'')+(count?' Review before saving.':'')
-      say(summary);hint(summary)
+        (signal.aborted?' Stopped.':'')+(left.size && !signal.aborted?' '+left.size+' unfinished.':'')+(count?' Review before saving.':'')
+      say(summary);hint([summary,...issues].join('\n'))
     }
   }
   const item=current&&drafts[current.id]
@@ -195,7 +199,7 @@ export function useAssistant(photos:Print[],current:Print|undefined,select:(id:s
       </div>
       {current&&<p>Current photograph · {current.title}</p>}
     </>}
-    {message&&<p role="status">{message}</p>}
+    {message&&<p role="status" style={{whiteSpace:'pre-line'}}>{message}</p>}
     {!!ready.length&&<div className="gem-proof">
       <small>Review drafts · {ready.length}</small>
       <select aria-label="Review a draft" value={item?current?.id:''} onChange={e=>select(e.target.value)}>
