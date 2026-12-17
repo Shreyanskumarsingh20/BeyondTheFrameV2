@@ -34,9 +34,6 @@
   background: var(--ivory);
   border-color: var(--ivory);
 }
-html[data-first] .play-cover {
-  animation: reveal 0.65s 0.38s var(--ease) both;
-}
 .cover .cover-type {
   top: 46.5%;
 }

@@ -514,30 +514,6 @@ main:focus {
     transform: none;
   }
 }
-@keyframes first {
-  from {
-    filter: brightness(0.28);
-    transform: scale(1.06);
-  }
-  to {
-    filter: brightness(1);
-    transform: none;
-  }
-}
-html[data-first] .scene .new-frame {
-  animation: first 1.2s var(--ease) both;
-}
-html[data-first] .byline,
-html[data-first] .cover h1,
-html[data-first] .cover-type p {
-  animation: reveal 0.84s var(--ease) both;
-}
-html[data-first] .cover h1 {
-  animation-delay: 0.09s;
-}
-html[data-first] .cover-type p {
-  animation-delay: 0.22s;
-}
 .cover.street {
   --exposure: 0.38s;
 }
