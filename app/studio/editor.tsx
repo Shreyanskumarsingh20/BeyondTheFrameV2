@@ -16,6 +16,7 @@ import {
 } from '@/lib/catalog'
 import { layers, labels } from '@/lib/studies'
 import { destination, finalizeRemoval, restoreDemos, splitDemos, supported, type Removed } from './batch'
+import { author, cancelDraft, type Draft } from './vision'
 import { upload } from './upload'
 
 const tabs = ['Photographs', 'Collections', 'Journal', 'Profile', 'Inbox'] as const
@@ -115,6 +116,9 @@ export default function Editor({
   const [errors,report]=useState<string[]>([])
   const [layerIndex,pickLayer]=useState(0)
   const [removed, remember] = useState<Removed>([])
+  const [thinking, thinkingNow] = useState(false)
+  const [automatic, enableAI] = useState(true)
+  const [proposal, propose] = useState<{id:string; draft:Draft} | null>(null)
   const [matchFolders, match] = useState(false)
   const [progress, track] = useState<{done:number; total:number} | null>(null)
   const stop = useRef(false)
@@ -216,6 +220,19 @@ export default function Editor({
       lock(false)
     }
   }
+  async function preview(photo: Print) {
+    lock(true)
+    propose(null)
+    thinkingNow(true)
+    try {
+      const draft = await author(photo, say)
+      propose({ id: photo.id, draft })
+      say('AI draft ready. Review before applying.')
+    } catch (err) {
+      say('AI unavailable. ' + (err instanceof Error ? err.message : 'Please retry.'))
+    } finally { thinkingNow(false); lock(false) }
+  }
+
   async function add(input: File[], replace = false) {
     if (!input.length || busy) return
     const files = input.filter(supported)
@@ -233,6 +250,8 @@ export default function Editor({
     lock(true)
     const added: Print[] = []
     const failed: string[] = []
+    let unavailable = ''
+    let drafted = 0
     try {
       for (const [i, file] of files.entries()) {
         if (stop.current) break
@@ -240,7 +259,18 @@ export default function Editor({
         say('Uploading ' + (i + 1) + ' of ' + files.length + ' · ' + file.name)
         try {
           const target = replace && p ? p.collection : matchFolders ? destination(file, collections, cid) : cid
-          added.push(await upload(file, target))
+          const photo = await upload(file, target)
+          added.push(photo)
+          if (automatic && !unavailable && !stop.current) {
+            try {
+              thinkingNow(true)
+              const draft = await author(photo, message => say((i+1)+' / '+files.length+' · '+message))
+              Object.assign(photo, draft)
+              drafted++
+            } catch (err) {
+              unavailable = err instanceof Error ? err.message : 'Please try again.'
+            } finally { thinkingNow(false) }
+          }
         } catch (err) {
           failed.push((file.webkitRelativePath || file.name) + ' — ' + (err instanceof Error ? err.message : 'Upload failed'))
         }
@@ -255,9 +285,9 @@ export default function Editor({
         } else patch({ photos: [...photos, ...added] })
         select(item.id)
       }
-      report(failed)
+      report(unavailable ? ['AI paused. Uploads continued. Retry with Generate draft on a photograph. '+unavailable, ...failed] : failed)
       const remaining = files.length - added.length - failed.length
-      say(added.length + ' uploaded' + (skipped ? ' · ' + skipped + ' unsupported files skipped' : '') +
+      say(added.length + ' uploaded' + (drafted ? ' · '+drafted+' AI drafts' : '') + (skipped ? ' · ' + skipped + ' unsupported files skipped' : '') +
         (failed.length ? ' · ' + failed.length + ' failed' : '') +
         (remaining ? ' · ' + remaining + ' left' : '') + (item ? '. Review and save changes.' : ''))
     } finally {
@@ -303,7 +333,8 @@ export default function Editor({
       </div>
       <div className="save">
         <span role="status">{status || (dirty ? 'Unsaved changes' : 'Owner access')}</span>
-        {progress && <button className="text-link" onClick={() => {stop.current = true; say('Finishing current photograph…')}}>Stop after this photo</button>}
+        {thinking && <button className="text-link" onClick={cancelDraft}>{progress ? 'Skip AI for this batch' : 'Cancel draft'}</button>}
+        {progress && <button className="text-link" onClick={() => {stop.current = true; cancelDraft(); say('Finishing current photograph…')}}>Stop after this photo</button>}
         <button className="send" disabled={!dirty || busy} onClick={save}>
           Save changes
         </button>
@@ -329,6 +360,13 @@ export default function Editor({
                   <button onClick={clearDemos}>Remove all demo images</button>}
               </div>
             )}
+            <div className="author-panel">
+              <div><small>Studio AI　 /　 On device</small>
+              <h2>Capture notes</h2>
+              <p>Draft a title, description, short story and three Anatomy markers for each new photograph. AI can misread details. Review the words and points before saving.</p>
+              <p>First use downloads about 275 MB of model weights plus the runtime. Analysis runs in your browser. Photos are analysed one at a time. Keep this tab open until you save.</p></div>
+              <Check label="Generate on upload" value={automatic} update={enableAI}/>
+            </div>
             <div className="intake" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void add(Array.from(e.dataTransfer.files))}}>
               <div><small>01　 /　 Import</small><h2>Drop photographs here</h2>
               <p>JPEG, PNG, WebP or AVIF · up to 45 MB each. Full-size WebP copies keep the original dimensions. Available camera settings are imported automatically.</p>
@@ -365,6 +403,16 @@ export default function Editor({
                     shift={(n) => patch({ photos: move(photos, photos.indexOf(p), n) })}
                   />
                   <div>{picker(true)}</div>
+                  <button className="text-link" onClick={()=>preview(p)}>Generate draft</button>
+                  {proposal?.id === p.id && <div className="ai-proof">
+                    <small>AI draft · {demo(p)?'Demo':'Review'}</small>
+                    <h2>{proposal.draft.title}</h2>
+                    <p>{proposal.draft.alt}</p><p>{proposal.draft.story}</p>
+                    {proposal.draft.layers.map((n,i)=><p key={i}><b>{labels[i]} · {n.title}</b><br/>{n.note}</p>)}
+                    <p>Applying replaces the title, description, story and Anatomy notes for this photograph.</p>
+                    <div className="row"><button onClick={()=>{print(proposal.draft);propose(null)}}>Apply draft</button>
+                    <button onClick={()=>propose(null)}>Discard</button></div>
+                  </div>}
                   <picture>
                     <img
                       className="preview"
