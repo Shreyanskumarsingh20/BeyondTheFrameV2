@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { demo, type Catalog, type Print } from '@/lib/catalog'
+import { Anatomy, PrintRoom, specification } from './studies'
 import { Cover } from './cover'
 import { type Open, Tile, change } from './prints'
 import { Viewer } from './viewer'
@@ -12,7 +13,7 @@ import { useLightbox } from './lightbox'
 
 type Visit = { photo: Print; group: Print[]; autoplay: boolean }
 function validRoute(value: string) {
-  return pages.some((p) => p.toLowerCase() === value.split('/')[0]) ? value : 'exhibition'
+  return ['print','anatomy'].includes(value.split('/')[0]) || pages.some((p) => p.toLowerCase() === value.split('/')[0]) ? value : 'exhibition'
 }
 export default function Exhibition({ data }: { data: Catalog }) {
   const [route, setRoute] = useState('exhibition')
@@ -135,6 +136,7 @@ export default function Exhibition({ data }: { data: Catalog }) {
     if (first) setCurrent(first)
     explore()
   }
+  const plate=byId.get(entry) || current
   const hasDemo = data.photos.some(demo)
   return (
     <div className="exhibition" style={{ '--accent': current?.accent || '#ff945d' } as CSSProperties}>
@@ -205,6 +207,7 @@ export default function Exhibition({ data }: { data: Catalog }) {
                   )}
                 </div>
               </section>
+              <Anatomy p={current} key={current.id} go={go}/>
               <Pairings data={data} open={show} collection={world} />
             </>
           ) : (
@@ -215,6 +218,8 @@ export default function Exhibition({ data }: { data: Catalog }) {
               </button>
             </div>
           ))}
+        {page==='print' && plate && <PrintRoom p={plate} data={data} go={go}/>}
+        {page==='anatomy' && plate && <Anatomy p={plate} go={go} key={plate.id}/>}
         {page === 'archive' && (
           <Archive
             data={data}
@@ -230,7 +235,7 @@ export default function Exhibition({ data }: { data: Catalog }) {
         {page === 'journal' && <Journal data={data} entry={entry} go={go} open={show} />}
         {page === 'journal' && !entry && <Pairings data={data} open={show} />}
         {page === 'about' && <About data={data} go={go} open={show} />}
-        {page === 'contact' && <Contact data={data} print={byId.get(entry)} key={entry} />}
+        {page === 'contact' && <Contact data={data} print={byId.get(entry)} spec={specification(route)} key={route} />}
       </main>
       <footer>
         <button className="footer-brand" onClick={() => go('exhibition')}>

@@ -82,7 +82,7 @@ export function About({ data, go, open }: Section & Navigate) {
     </section>
   )
 }
-export function Contact({ data, print }: { data: Catalog; print?: Print }) {
+export function Contact({ data, print, spec }: { data: Catalog; print?: Print; spec:string }) {
   const selection = print && !demo(print) ? print : null
   const { contact } = data
   const [state, setState] = useState('idle')
@@ -179,7 +179,7 @@ export function Contact({ data, print }: { data: Catalog; print?: Print }) {
                 selection
                   ? 'I’m interested in a print of “' +
                     selection.title +
-                    '”. Could you share available sizes and pricing?'
+                    (spec ? '” ('+spec+'). Could you confirm availability and pricing?' : '”. Could you share available sizes and pricing?')
                   : ''
               }
             />

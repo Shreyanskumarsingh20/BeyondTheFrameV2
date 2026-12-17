@@ -14,6 +14,7 @@ import {
   demo,
   path,
 } from '@/lib/catalog'
+import { layers, labels } from '@/lib/studies'
 import { upload } from './upload'
 
 const tabs = ['Photographs', 'Collections', 'Journal', 'Profile', 'Inbox'] as const
@@ -110,6 +111,8 @@ export default function Editor({
   const [version, setVersion] = useState(revision)
   const [dirty, mark] = useState(false)
   const [status, say] = useState('')
+  const [errors,report]=useState<string[]>([])
+  const [layerIndex,pickLayer]=useState(0)
   const [busy, lock] = useState(false)
   const [tab, choose] = useState<(typeof tabs)[number]>(tabs[0])
   const [pid, select] = useState(data.photos[0]?.id)
@@ -117,6 +120,17 @@ export default function Editor({
   const [eid, edit] = useState(data.journal[0]?.id)
   const { photos, collections, journal, contact } = data
   const p = photos.find((a) => a.id === pid)
+  const notes=labels.map((_,i)=>p && layers(p)[i] || {x:p?.x??50,y:p?.y??50,title:'',note:''})
+  const note=notes[layerIndex]
+  function annotate(change:Partial<typeof note>){
+    print({layers:notes.map((n,i)=>i===layerIndex?{...n,...change}:n)})
+  }
+  const missing=photos.filter(item=>!item.alt.trim())
+  useEffect(()=>{
+    const strip=document.querySelector<HTMLElement>('.proof-strip')
+    const selected=strip?.querySelector<HTMLElement>('[aria-pressed=true]')
+    if(strip && selected)strip.scrollLeft+=selected.getBoundingClientRect().left-strip.getBoundingClientRect().left-strip.clientWidth/2+selected.clientWidth/2
+  },[pid,tab])
   const c = collections.find((a) => a.id === cid)
   const e = journal.find((a) => a.id === eid)
   function patch(obj: Partial<Catalog>) {
@@ -143,6 +157,12 @@ export default function Editor({
     return () => window.removeEventListener('beforeunload', guard)
   }, [dirty])
   async function save() {
+    if(missing.length){
+      choose('Photographs')
+      select(missing[0].id)
+      say('Add an image description for '+missing[0].title+' before saving.')
+      return
+    }
     lock(true)
     say('Saving…')
     try {
@@ -162,31 +182,32 @@ export default function Editor({
       lock(false)
     }
   }
-  async function add(event: ChangeEvent<HTMLInputElement>, replace = false) {
-    const file = event.target.files?.[0]
-    if (!file) return
-    event.target.value = ''
+  async function add(files:File[], replace=false) {
+    if(!files.length||busy)return
+    if(!replace && photos.length+files.length>1000){ say('This batch exceeds the 1,000 photograph limit.');return }
     lock(true)
-    say('Preparing image…')
-    try {
-      const item = await upload(file, replace && p ? p.collection : cid)
-      if (replace && p) {
-        item.featured = p.featured
-        patch({
-          photos: photos.map((a) => (a === p ? item : a)),
-          journal: journal.map((j) => ({
-            ...j,
-            prints: j.prints.map((k) => (k === pid ? item.id : k)),
-          })),
-        })
-      } else patch({ photos: [...photos, item] })
-      select(item.id)
-      say('Add a description for screen readers and check the details before saving.')
-    } catch (error) {
-      say(error instanceof Error ? error.message : 'Could not upload.')
-    } finally {
-      lock(false)
-    }
+    report([])
+    const added: Print[]=[]
+    const failed:string[]=[]
+    try{
+      for(const [i,file] of files.entries()){
+        say('Preparing '+(i+1)+' of '+files.length+' · '+file.name)
+        try{
+          if(!/^image\/(jpeg|png|webp|avif)$/.test(file.type))throw Error('Unsupported file type')
+          added.push(await upload(file,replace && p?p.collection:cid))
+        }catch(err){failed.push(file.name+' — '+(err instanceof Error?err.message:'Upload failed'))}
+      }
+      const item=added[0]
+      if(item){
+        if(replace && p){
+          item.featured=p.featured
+          patch({photos:photos.map(a=>a===p?item:a),journal:journal.map(j=>({...j,prints:j.prints.map(k=>k===pid?item.id:k)}))})
+        }else patch({photos:[...photos,...added]})
+        select(item.id)
+      }
+      report(failed)
+      say(added.length+' of '+files.length+' uploaded. '+(item?'Review descriptions before saving.':'Check the files below.'))
+    }finally{lock(false)}
   }
   function remove() {
     if (
@@ -206,16 +227,18 @@ export default function Editor({
   }
   const picker = (replace: boolean) => (
     <label className="pick">
-      {replace ? 'Replace image' : 'Add photograph'}
+      {replace ? 'Replace image' : 'Choose photographs'}
       <input
         type="file"
         accept="image/jpeg,image/png,image/webp,image/avif"
-        onChange={(event) => add(event, replace)}
+        multiple={!replace}
+        onChange={event=>{void add(Array.from(event.target.files||[]), replace);event.target.value=''}}
       />
     </label>
   )
   return (
     <main className="studio">
+      <small>Private curator access　 /　 Studio</small>
       <div className="row">
         <h1>Photographer’s studio</h1>
         <a href="/" target="_blank" rel="noopener" className="text-link">
@@ -239,14 +262,15 @@ export default function Editor({
         </div>
         {tab === 'Photographs' && (
           <>
-            <div className="row">
-              {picker(false)}
-              {p && picker(true)}
+            <div className="intake" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void add(Array.from(e.dataTransfer.files))}}>
+              <div><small>01　 /　 Import</small><h2>Drop photographs here</h2>
+              <p>JPEG, PNG, WebP or AVIF · up to 45 MB each. Full-size WebP copies keep the original dimensions. Available camera settings are imported automatically.</p></div>
+              <div><Select label="Upload to collection" items={collections.map(g=>({id:g.id,title:g.name+(g.published?'':' · Draft')}))} value={cid} update={group}/>
+              {picker(false)}</div>
             </div>
-            <p>
-              Uploads keep the source dimensions and use WebP. Replace a demo to keep its position and
-              journal links. Review the accompanying text before saving.
-            </p>
+            {errors.map((error,i)=><p role="alert" key={i}>{error}</p>)}
+            {!!missing.length && <p>{missing.length} missing descriptions · Select a marked photograph to review it.</p>}
+            <div className="proof-strip">{photos.map(a=><button key={a.id} aria-label={a.title+(!a.alt.trim()?' needs description':'')} aria-pressed={pid===a.id} onClick={()=>select(a.id)}><img src={path(a,'sm')} loading="lazy" alt=""/>{!a.alt.trim()&&<b>!</b>}</button>)}</div>
             {p && (
               <div className="edit">
                 <div>
@@ -256,6 +280,7 @@ export default function Editor({
                     i={photos.indexOf(p)}
                     shift={(n) => patch({ photos: move(photos, photos.indexOf(p), n) })}
                   />
+                  <div>{picker(true)}</div>
                   <picture>
                     <img
                       className="preview"
@@ -337,6 +362,21 @@ export default function Editor({
                     value={p.story}
                     update={(story) => print({ story })}
                   />
+                  <h2>Anatomy of a Capture</h2>
+                  <p>Choose a layer and click the photograph to mark a detail. Only layers with a note appear in the exhibition.</p>
+                  <div className="row">{labels.map((l,i)=><button key={l} aria-pressed={i===layerIndex} onClick={()=>pickLayer(i)}>{l}</button>)}</div>
+                  <button className="marker-edit" aria-label="Place guide on photograph. Use arrow keys to adjust." onKeyDown={e=>{
+                    if(!e.key.startsWith('Arrow'))return
+                    e.preventDefault()
+                    const clamp=(v:number)=>Math.max(0,Math.min(100,v))
+                    annotate({x:clamp(note.x+Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft')),y:clamp(note.y+Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp'))})
+                  }} onClick={e=>{
+                    if(!e.detail)return
+                    const r=e.currentTarget.getBoundingClientRect()
+                    annotate({x:Math.round(100*(e.clientX-r.left)/r.width),y:Math.round(100*(e.clientY-r.top)/r.height)})
+                  }}><img src={path(p,'md')} alt={p.alt}/><i style={{left:note.x+'%',top:note.y+'%'}}/></button>
+                  <Field label={labels[layerIndex]+' heading'} value={note.title} update={title=>annotate({title})}/>
+                  <Field label="Photographer’s note" area value={note.note} update={note=>annotate({note})}/>
                   <h2>Photograph details</h2>
                   {Object.entries(fields).map(([key, label]) => (
                     <Field

@@ -28,7 +28,9 @@ export const fields = {
   iso: 'ISO',
 }
 export type Metadata = Partial<Record<keyof typeof fields, string>>
+export type Layer = { x:number; y:number; title:string; note:string }
 export type Print = {
+  layers?:Layer[]
   id: string
   title: string
   collection: string

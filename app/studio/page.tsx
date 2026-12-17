@@ -13,8 +13,9 @@ export default async function Studio() {
   if (!(await owner())) {
     const signedIn = await getChatGPTUser()
     return (
-      <main className="studio">
-        <h1>Private studio</h1>
+      <main className="studio studio-lock">
+        <small>Private curator access</small>
+        <h1>Photographer’s studio</h1><p>Upload collections, annotate photographs and review print inquiries.</p>
         {signedIn ? (
           <p>Only the owner can access this space.</p>
         ) : (

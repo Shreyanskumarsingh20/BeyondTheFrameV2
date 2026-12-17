@@ -199,6 +199,8 @@ export function Header({ page, go, savedCount = 0 }: HeaderProps) {
             {label}
           </a>
         ))}
+        <a href="#print" aria-current={page==='print'?'page':undefined} onClick={e=>jump(e,'print')}>Print Room</a>
+        <a href="/studio">Studio</a>
       </nav>
       <div className="utilities">
         {savedCount > 0 && (

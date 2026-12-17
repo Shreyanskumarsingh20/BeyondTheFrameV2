@@ -416,6 +416,8 @@ export function Viewer({
           <p className="eyebrow">{name}</p>
           <h2>{photo.title}</h2>
           <p>{photo.story}</p>
+          <button className="text-link inquire" onClick={()=>go('anatomy/'+photo.id)}>Anatomy of this capture</button>
+          <button className="text-link inquire" onClick={()=>go('print/'+photo.id)}>Preview in Print Room</button>
           {demo(photo) ? (
             <p className="muted">
               AI-generated demonstration image. This is a placeholder for the photographer’s work.

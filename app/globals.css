@@ -4,6 +4,7 @@
 @import './header.css';
 @import './pairings.css';
 @import './screening.css';
+@import './studies.css';
 
 :root {
   color-scheme: dark;
