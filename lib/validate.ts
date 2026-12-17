@@ -21,7 +21,7 @@ const photos = z
       x: coordinate,
       y: coordinate,
       accent: z.string().regex(/^#[a-f0-9]{6}$/i),
-      layers: z.array(z.object({x:coordinate,y:coordinate,title:z.string().max(200),note:long})).max(3).optional(),
+      layers: z.array(z.object({x:coordinate,y:coordinate,title:z.string().max(200),note:long})).max(5).optional(),
       metadata: z.record(
         z.enum(['location', 'date', 'camera', 'lens', 'focal', 'aperture', 'speed', 'iso']),
         z.string().max(200),

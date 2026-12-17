@@ -16,6 +16,7 @@ import {
 } from '@/lib/catalog'
 import { layers, labels } from '@/lib/studies'
 import { destination, finalizeRemoval, restoreDemos, splitDemos, supported, type Removed } from './batch'
+import { useAssistant } from './assistant'
 import { upload } from './upload'
 
 const tabs = ['Photographs', 'Collections', 'Journal', 'Profile', 'Inbox'] as const
@@ -157,6 +158,7 @@ export default function Editor({
     say('Demo photographs restored.')
   }
   const p = photos.find((a) => a.id === pid)
+  const ai=useAssistant(photos,p,select,photos=>patch({photos}),lock,say)
   const notes=labels.map((_,i)=>p && layers(p)[i] || {x:p?.x??50,y:p?.y??50,title:'',note:''})
   const note=notes[layerIndex]
   function annotate(change:Partial<typeof note>){
@@ -185,14 +187,14 @@ export default function Editor({
     patch({ journal: journal.map((item) => (item === e ? { ...item, ...obj } : item)) })
   }
   useEffect(() => {
-    if (!dirty && !busy) return
+    if (!dirty && !busy && !ai.hasDrafts) return
     const guard = (event: BeforeUnloadEvent) => {
       event.preventDefault()
       event.returnValue = true
     }
     window.addEventListener('beforeunload', guard)
     return () => window.removeEventListener('beforeunload', guard)
-  }, [dirty, busy])
+  }, [dirty, busy, ai.hasDrafts])
   async function save() {
     if (photos.length > 1000) {
       say('The portfolio has more than 1,000 photos. Remove the demos again or reduce your selection before saving.')
@@ -262,17 +264,24 @@ export default function Editor({
           failed.push((file.webkitRelativePath || file.name) + ' — ' + (err instanceof Error ? err.message : 'Upload failed'))
         }
       }
-      const item = added[0]
-      if (item) {
+      function incorporate(items: Print[]) {
+        const item=items[0]
+        if (!item) return
         if (replace && p) {
-          item.featured = p.featured
-          patch({ photos: photos.map(a => a === p ? item : a), journal: journal.map(j => ({
+          patch({ photos: photos.map(a => a === p ? {...item, featured:p.featured} : a), journal: journal.map(j => ({
             ...j, prints: j.prints.map(k => k === pid ? item.id : k),
           })) })
-        } else patch({ photos: [...photos, ...added] })
+        } else patch({ photos: [...photos, ...items] })
         select(item.id)
       }
+      const item=added[0]
       report(failed)
+      if (ai.automatic && item && !stop.current) {
+        track(null)
+        await ai.run(added,'All fields',incorporate)
+        return
+      }
+      incorporate(added)
       const remaining = files.length - added.length - failed.length
       say(added.length + ' uploaded' + (skipped ? ' · ' + skipped + ' unsupported files skipped' : '') +
         (failed.length ? ' · ' + failed.length + ' failed' : '') +
@@ -320,6 +329,7 @@ export default function Editor({
       </div>
       <div className="save">
         <span role="status">{status || (dirty ? 'Unsaved changes' : 'Owner access')}</span>
+        {ai.job && <button className="text-link" onClick={ai.stop}>Stop generation</button>}
         {progress && <button className="text-link" onClick={() => {stop.current = true; say('Finishing current photograph…')}}>Stop after this photo</button>}
         <button className="send" disabled={!dirty || busy} onClick={save}>
           Save changes
@@ -336,6 +346,8 @@ export default function Editor({
         </div>
         {tab === 'Photographs' && (
           <>
+            {ai.controls}
+            {ai.job && <progress aria-label="Gemini progress" value={ai.job.done} max={ai.job.total}/>}
             {(demoCount > 0 || removed.length > 0) && (
               <div className="demo-action">
                 <div>

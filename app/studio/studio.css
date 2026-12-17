@@ -164,3 +164,23 @@
 .studio .intake .check {margin-top:20px}
 .studio progress {width:100%;accent-color:var(--accent);margin:18px 0}
 .studio .save span {overflow-wrap:anywhere;min-width:145px}
+.studio .gemini{padding:clamp(20px,3vw,44px);border:1px solid #b3a28d55;background:linear-gradient(122deg,#25221c,#151412 75%);margin-bottom:32px;overflow-wrap:anywhere}
+.gem-head,.gem-head small,.gem-key,.gem-options{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.gem-head{justify-content:space-between}
+.gem-head span{font-size:.84rem;color:#d3c5ac}
+.gemini p{max-width:82ch}
+.gemini a{color:#f5dbc0;text-decoration:underline;text-underline-offset:3px}
+.gem-key,.gem-options{align-items:end;margin-top:24px}
+.gem-key label,.gem-options label{flex:1 1 210px;min-width:0}
+.gemini .check,.gemini .row,.gemini details,.gemini .text-link{margin-top:18px}
+.gemini .check input{flex-shrink:0}
+.gemini summary{cursor:pointer;color:#dfc9ad}
+.gemini .gem-primary,.studio .gemini .row .gem-primary{background:#f2e8da;color:#211d18;padding:15px 20px}
+.gemini :disabled{opacity:.5;cursor:default}
+.gemini select{appearance:auto}
+.gem-list{max-height:280px;overflow:auto}
+.gem-list img{width:54px;height:42px;object-fit:cover}
+.gem-proof{border-top:1px solid var(--line);margin-top:24px;padding-top:24px}
+.gem-photo{margin:22px 0;max-height:320px;object-fit:contain;background:#111}
+.gemini [role=alert]{color:#ffc796}
+@media(max-width:600px){.gem-key button{width:100%}}

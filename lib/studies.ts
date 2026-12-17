@@ -25,7 +25,7 @@ const studies: Record<string, Study[]> = {
   nets: [[76,15,'A line of gold','The reflection connects the sky to the rim of the boat.'],[68,44,'A field of loops','The blue mesh repeats in loose circles against the straight gunwale.'],[51,47,'A knot in progress','The fingertips draw a single strand out of the tangle.']],
   ember: [[74,31,'A fine highlight','Only the crest catches the full warmth of the light.'],[40,49,'Intersecting ripples','Two sloping lines meet and briefly draw a diamond.'],[67,78,'A pause in the pattern','A deep trough leaves a quiet gap before the next bright edge.']]
 }
-export const labels = ['Light','Composition','Moment']
+export const labels = ['Light','Composition','Moment','Colour','Emotion']
 export function layers(p:Print): Layer[] {
   return p.layers ?? (studies[p.id] || []).map(([x,y,title,note])=>({x,y,title,note}))
 }
